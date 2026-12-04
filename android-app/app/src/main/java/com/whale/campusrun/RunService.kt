@@ -58,11 +58,7 @@ class RunService : Service() {
         createChannel()
         startForeground(NOTI_ID, build(RunController.state))
         acquireWakeLock()
-        // 不再 RunController.addListener(this)。
-        //
-        // 以前靠工作线程 push 的那一刻刷新，可批次边界那一次 push 会丢
-        // （表现：批次之间每秒都正常，上传那一瞬刷不动，之后就卡在那个值上）。
-        // 现在改成自己起一个 1 秒的 ticker：哪一次推丢了都不影响，下一秒捡回来。
+        // 用主线程 ticker 自己刷通知，不挂在 RunController 的回调上。
         ui.post(ticker)
     }
 
@@ -152,9 +148,7 @@ class RunService : Service() {
         val pct = if (s.metersTotal > 0)
             (s.metersDone / s.metersTotal * 100).toInt().coerceIn(0, 100) else 0
 
-        // 正文要短 —— 折叠状态下太长会被系统截成 "..."。
-        // 「预计 18:42 完成」那种写法字数压不下来，改回「剩 07:12」。
-        // 刷新靠下面 refresh() 里的 startForeground()，一秒一次。
+        // 正文要短，折叠状态下太长会被截成省略号。
         val eta = if (s.etaSec >= 0) RunEngine.fmtDuration(s.etaSec) else "--:--"
         val line = "%.2f/%.2f km　·　剩余 %s"
             .format(s.metersDone / 1000.0, s.metersTotal / 1000.0, eta)
@@ -165,10 +159,7 @@ class RunService : Service() {
             .setContentText(line)
             .setProgress(100, pct, false)
             .setOngoing(true)
-            // 不要 setOnlyAlertOnce(true)：
-            // 有一部分 ROM 把它理解成「这条通知的更新不必重绘」，
-            // 于是后台的刷新直接被丢掉。渠道已经静音（setSound(null)），
-            // 不会有声音打扰，没必要再开这个。
+            // 不开 setOnlyAlertOnce：部分 ROM 会因此不重绘更新（渠道已静音，不需要它）
             .setContentIntent(open)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
@@ -208,14 +199,10 @@ class RunService : Service() {
         if (key == lastKey) return
 
         try {
-            // 用 startForeground() 而不是 nm.notify() 来更新。
-            //
-            // 这条通知是**前台服务的通知**，它的"所有权"在 ActivityManager 那边，
-            // 不在 NotificationManager。部分 ROM（这台就是）对 nm.notify 更新
-            // 前台服务通知这条路径不做重绘 —— 调用成功、没有异常、日志也写了，
-            // 但通知栏纹丝不动。再调一次 startForeground() 才是官方说法。
+            // 前台服务通知由 ActivityManager 持有，用 nm.notify 更新不一定重绘；
+            // 重复调 startForeground 才是正规做法。
             startForeground(NOTI_ID, build(s))
-            // 只有发成功才锁 key。以前先锁再发，一次异常就永久跳过。
+            // 发成功才锁 key，避免一次异常之后永久跳过。
             lastKey = key
         } catch (_: Throwable) {
         }

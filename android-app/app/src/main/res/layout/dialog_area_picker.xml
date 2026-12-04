@@ -1,10 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  场地选择弹窗。
-  不用 AlertDialog，因为它的窗口背景是系统 Material 样式，四角会露出灰白色；
-  这里用 Dialog + 透明窗口背景，让下面这张卡片自己说了算。
-  卡片语言和主页一致：白底、18dp 圆角、1dp 描边。
--->
+<!-- 场地选择弹窗。白色卡片 18dp 圆角 + 1dp 描边，和主页卡片同一套。 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"

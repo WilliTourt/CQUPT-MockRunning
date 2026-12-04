@@ -598,9 +598,24 @@ object TrackGen {
         return doubleArrayOf(base[0] + (p[0] - base[0]) * t, base[1] + (p[1] - base[1]) * t)
     }
 
-    private fun densify(ring: List<DoubleArray>, stepM: Double): Pair<List<DoubleArray>, DoubleArray> {
+    private fun densify(
+        ring: List<DoubleArray>,
+        stepM: Double,
+        seed: Int = 0
+    ): Pair<List<DoubleArray>, DoubleArray> {
+        // 起点顶点按 seed 旋转，避免每条轨迹都从同一处出发。
+        // 只旋转不反序：反序会让毛刺落位整体镜像，配速偏差变大。
+        // 形状和落点集合不变，围栏 / 禁跑区判定不受影响。
+        val m = ring.size
+        val k = Math.floorMod(seed, m)
+        val reversed = false
+        val ordered = ArrayList<DoubleArray>(m)
+        for (i in 0 until m) {
+            ordered.add(ring[Math.floorMod(if (reversed) k - i else k + i, m)])
+        }
+
         val out = ArrayList<DoubleArray>()
-        val pts = ring + ring[0]
+        val pts = ordered + ordered[0]
         for (i in 0 until pts.size - 1) {
             val a = pts[i]
             val b = pts[i + 1]
@@ -802,7 +817,7 @@ object TrackGen {
         fence: List<DoubleArray>,
         excludes: List<List<DoubleArray>>
     ): List<TrackPoint> {
-        val (dense, cum) = densify(ring, 1.0)
+        val (dense, cum) = densify(ring, 1.0, seed)
         val levels = NOISE_RHO.size
 
         fun emit(step: Double): List<TrackPoint> {
@@ -1023,7 +1038,7 @@ object TrackGen {
         seed: Int,
         fence: List<DoubleArray> = emptyList()
     ): List<TrackPoint> {
-        val (dense, cum) = densify(ring, 1.0)
+        val (dense, cum) = densify(ring, 1.0, seed)
 
         fun emit(step: Double): List<TrackPoint> {
             val rnd = Random(seed)

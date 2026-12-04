@@ -544,9 +544,8 @@ class MainActivity : AppCompatActivity(), RunListener {
         val previous = prefs.getString("placeCode", "").orEmpty()
         var selected = candidates.indexOfFirst { it.placeCode == previous }
 
-        // 不用 AlertDialog：它的窗口背景是系统 Material 样式，四角会露出一圈灰白，
-        // 和 App 这套圆角卡片完全不搭。这里用 Dialog + 透明窗口背景，
-        // 卡片自己画（dialog_area_picker.xml，白底 18dp 圆角 + 1dp 描边）。
+        // 用 Dialog + 透明窗口背景，卡片自己画（dialog_area_picker.xml）。
+        // AlertDialog 的窗口是系统 Material 背景，四角会露出灰白。
         val view = layoutInflater.inflate(R.layout.dialog_area_picker, null)
         val rows = view.findViewById<LinearLayout>(R.id.areaRows)
         val btnCancel = view.findViewById<Button>(R.id.btnAreaCancel)

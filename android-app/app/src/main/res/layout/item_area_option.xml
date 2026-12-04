@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 弹窗里的一行场地。选中态的背景和字色在代码里切。 -->
+<!-- 弹窗里的一行场地。选中/未选中的背景和字色由代码设置。 -->
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="54dp"

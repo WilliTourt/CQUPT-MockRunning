@@ -2,13 +2,13 @@
 
 > 让它自己把 2 公里跑完。
 
-微信小程序「重邮智慧体育」的打卡工具，**安卓单机版**。不申请定位权限，不连服务器，不需要登录。
+微信小程序「智慧体育」的打卡工具，**安卓单机版**。不申请定位权限，不连服务器，不需要登录。
 
 <p align="center">
   <img src="docs/img/icon.png" width="200" alt="鲸鲸约跑">
 </p>
 
-**当前版本 v1.12.0** · [**源码与 Releases**](https://github.com/WilliTourt/CQUPT-MockRunning/releases/latest) · [变更记录](CHANGELOG.md) · [技术细节](#六技术细节) · [文件说明](#七文件说明)
+**当前版本 v1.12.1** · [**源码与 Releases**](https://github.com/WilliTourt/CQUPT-MockRunning/releases/latest) · [变更记录](CHANGELOG.md) · [文件说明](#六文件说明)
 
 自 v1.9 起就不再提供编译后产物。可以自行编译使用。
 
@@ -46,6 +46,7 @@ SHA-256  E76F223601F7380283CA64865031318EFD4E928A1B2F41DF37B49106900D4BE7
 
 | 版本 | APK SHA-256 |
 |---|---|
+| v1.12.1 | `E50A9E9765B2A15EA4D18D18B1CBC6DE2F26AA29B1372D411D6625B8D2327E90` |
 | v1.12.0 | `2C26913F37440B1BDC8E0F021C5F4733CD63D20356DF31AA97B5BE25B76FD652` |
 | v1.11.3 | `ED02A0137A5610F11E918888865CFDD889C08438CCED5D6C57C5777D518230B3` |
 | v1.11.2 | `C79D2C0BEB5AF1EAB288A2B56FB20419CD13FEE498933A419049329AEE143E88` |
@@ -219,31 +220,6 @@ openid 是你在小程序里的身份编号。**换登录凭证只需要这一�
 </details>
 
 <details>
-<summary><b>配速设多少？</b></summary>
-
-**5:45**。服务端规则是 `minPace = 4.0` `maxPace = 7.5`，也就是 4'00" ~ 7'30" 之间。
-取中间段最保险，别贴着边界设。
-</details>
-
-<details>
-<summary><b>能设更长的距离吗？</b></summary>
-
-规则要求 2000 米，跑满 2 公里就够。设更长没有意义，设更短不达标。
-</details>
-
-<details>
-<summary><b>为什么不用模拟定位 / 改手机 GPS？</b></summary>
-
-**因为根本不需要。** 逆向之后发现小程序是纯客户端信任架构 ——
-它自己把轨迹点收集起来直接 POST，服务端不回采、无法验证真伪，
-连 `isValid` 都是客户端 JS 算的。
-
-所以直接在 App 里构造 HTTP 请求就行，**完全不用碰手机定位**。
-（最开始的 iOS / Android 定位注入方案因此全部作废，代码留在
-[`android/`](android/) [`ios/`](ios/) 里当参考。）
-</details>
-
-<details>
 <summary><b>会不会被发现？</b></summary>
 
 服务端能看到的只有你 POST 上来的点和时间戳。工具做了这些：
@@ -294,128 +270,7 @@ cd android-app
 
 ---
 
-## 六、技术细节
-
-<details>
-<summary><b>点开看完整链路（含接口、算法、实测结论）</b></summary>
-
-### 结论：纯客户端信任架构
-
-| 你以为的 | 实际的 |
-|---|---|
-| 小程序采集真实 GPS，服务端校验 | 收集起来直接 POST，**服务端不回采** |
-| 有请求签名 / 加密，要逆向算法 | **完全没有签名**，明文 JSON |
-| 轨迹有效性服务端判定 | `isValid` / 区域判定 / 补点 **全是客户端 JS 算的** |
-
-而且 token 只要一个 openid 就能换，`wxCode` 传空串就行：
-
-```js
-// 反编译出来的 token 刷新分支
-var openid = wx.getStorageSync("openid");
-return openid != null && openid !== ""
-  ? (res, rej) => doCheckBinding(res, rej, "")      // ← wxCode 传空
-  : (res, rej) => wx.login({ success: r => doCheckBinding(res, rej, r.code) });
-```
-
-### 请求流程
-
-```
-① openid
-     ↓
-② GET  /new_wxapp/wxUnifyId/checkBinding?wxCode=&openid=<OPENID>&phoneType=PC_Windows
-     ← { isBind:"true", token:"..." }
-     ↓
-③ GET  /new_wxapp/setting/getRule                     → maxPace / minPace
-   GET  /new_wxapp/place/getPlayground                → 可跑步场地列表
-   GET  /new_wxapp/area/getAllArea                    → 区域多边形 + placeCode
-   GET  /new_wxapp/areaFunc/getFunc                   → 区域功能字典
-     ↓
-④ POST /new_wxapp/sportRecord/sport/start2            → sportRecordNo
-     ↓
-⑤ POST /new_wxapp/sportRecord/point/saveListByNo      ×N
-     每批 8 点，并把上一批的末点作为下一批的首点
-     ↓
-⑥ POST /new_wxapp/sportRecord/sport/end/<sportRecordNo>
-```
-
-全部请求 `header: { token }`，**没有任何签名**。
-
-### 几个实测踩明白的点
-
-| 发现 | 说明 |
-|---|---|
-| `jpq` 不是人脸区 | 一开始以为是「人脸区」，实测 `/areaFunc/getFunc` 给出字典后确认是**禁跑区**。里面的点 `isValid="2"`，`calcDistance` 返回 0，**不计入里程** |
-| 图片上传接口是摆设 | `/sportRecord/mobile/uploadImg` 是用来传人脸图的，但小程序**从来不调**。人脸比对在物理摄像头上做 |
-| 服务端复用未结束的记录 | `start2` 会把上次没 `end` 的记录原样还回来，导致进 App 就看到旧进度 |
-| 服务端按点的 `collectTime` 算时长 | 中途实测：183 个点 → 服务端报 `timeConsuming = 182`，正好是 `collectTime` 跨度。所以**上传节拍必须和真实时间对齐**，一把梭全发会被判无效 |
-| 有测试残留场地 | `placeCode` 为 `00001 上海成` / `00002 石桥铺` 的是开发测试数据，要过滤掉 |
-
-### 轨迹算法
-
-[`track_engine.py`](track_engine.py) / `TrackGen.kt` 按配速生成「像人跑出来的」轨迹：
-
-> **「轨迹毛刺」开关**（v1.11.0 在主页，v1.12.0 起搬到【设置】页），**默认关闭**：
-> 关闭时走 v1.10.1 的光滑轨迹；
-> 打开后才有下面这些多圈错位和毛刺 / 突起效果。开关状态会记住，运行中不可改。
-
-- **配速标定**：采样点数由「配速 × 距离」锁死，再二分反解地面速度，
-  保证输出轨迹的**实测配速等于目标配速**（否则噪声会把距离撑长 15%）
-- **配速温和起伏**（v1.9.0）：把匀速拆成有快有慢 —— 疲劳（整场）+ 地形（分钟级）
-  + 步频（十几秒级）三种时间尺度叠加，并叠入约 7% 时长的短暂停顿，
-  权重归一化到均值 1。**不改变总时长和总里程**，因此不影响达标
-- **平均配速钳制**（v1.9.0）：生成后校验实测平均配速是否在「目标 ± 容差」内，
-  越界就微调采样点数重算，保证不飘出达标区间
-- **汇报字段反推**（v1.9.0）：`speed` / `bearing` 由最终坐标反算，和轨迹严格自洽
-- **路线有机化**（v1.11.0，毛刺开关打开时）：六条整数圈正弦（k=2/3/5/7/11/17）
-  + 3~5 处局部鼓包 + 一轮磨角。整数圈保证闭合，高频项和鼓包让每一圈都不像同一个模子刻的
-- **多尺度 GPS 噪声**（v1.11.0，毛刺开关打开时）：四层 AR(1) 叠加 —— 分钟级贴线漂移
-  （让每一圈横向错开几米）+ 十几秒摆动 + 秒级毛糙。几个分量分开叠，才能既有一整圈的
-  偏移又有边上的碎锯齿
-- **稀疏野点 = 毛刺 / 突起**（v1.11.0，毛刺开关打开时）：按总时长换算密度，四档同时叠加
-  —— 1 秒尖刺（0.8~2.6m，约 15 秒一次）、2 秒锯齿（3~8m）、4~9 秒三角绕行（5~11m）、
-  偶尔 10m+ 大跳。模拟多径 / 树荫 / 贴楼时 GPS 的突发跳点
-- **围栏内缩 + 越界回缩**：先检查未加噪声的基准环是否合法，再往里试下一档；
-  越界时沿「基准点 → 噪声点」二分收短，**只削掉越界的那一截、保住毛刺方向**，
-  不再把整条轨迹硬拽到围栏边。`clampToFence()` 只做兜底
-- **坐标系**：内置 WGS84 ↔ GCJ02 双向转换（小程序用 GCJ02，**必须转**）
-
-实跑验证：
-
-```
-配速 3:30  实测 3'29"      配速 10:00 实测 9'59"
-配速 5:30  实测 5'29"      配速 14:00 实测 13'59"
-配速 7:45  实测 7'44"
-```
-
-配速起伏实测（风华运动场 2000m，15 秒滚动窗口）：毛刺开关打开后窗口会明显变宽，
-最快可到 **3'30" 左右**、最慢段受停顿影响可以很慢 —— 这是真实 GPS 尖刺落在
-滚动窗口里的正常结果；服务端算的是全程平均配速，仍然稳在目标附近。
-
-离线验证脚本：[`refs/verify_pace_profile.py`](refs/verify_pace_profile.py)（36 组合 × 毛刺开/关：3 场地 × 4 配速 × 3 seed）
-与 [`refs/verify_real_areas.py`](refs/verify_real_areas.py)（三个真实场地）。
-
-### 跑步规则（实测）
-
-```
-raceMile = 2000.0 m    minPace = 4.0    maxPace = 7.5
-```
-
-三个可跑场地：
-
-| placeCode | 场地 | 围栏 |
-|---|---|---|
-| T1001 | 风华运动场 | 20 顶点 / 周长 564m / 1 处禁跑区 |
-| T1005 | 太极运动场 | 5 顶点 / 周长 770m / 1 处禁跑区 |
-| T1014 | 宁静苑 | 6 顶点 / 周长 554m / 无禁跑区 |
-
-**完整逆向报告见 [`refs/FINDINGS.md`](refs/FINDINGS.md)**
-（含 V1MMWX 包体解密、20+ 接口全表、实测结果与日志）。
-
-</details>
-
----
-
-## 七、文件说明
+## 六、文件说明
 
 | 文件 | 作用 |
 |---|---|
@@ -429,32 +284,6 @@ raceMile = 2000.0 m    minPace = 4.0    maxPace = 7.5
 | [`refs/wxapkg_unpack.py`](refs/wxapkg_unpack.py) | V1MMWX 包体解密 + 解包（纯 Python AES） |
 | [`refs/clear_stale.py`](refs/clear_stale.py) | 清理服务端挂着的未结束记录 |
 | [`android/`](android/) · [`ios/`](ios/) · [`api/`](api/) | 早期作废的定位注入方案，留作参考 |
-
-### 界面结构
-
-底部一条悬浮切换栏，四页。切页只改 `visibility` —— 不重建 Activity，
-所以各页的滚动位置、正在跑的打卡都不受影响。
-
-```
-主页                        统计
-├── 配速 / 距离              └── 成绩汇总 / 分场地 / 最近记录
-├── 配速抖动
-├── 开始 / 结束打卡           上手
-│   （点开始时弹窗选场地）     ├── 使用教程
-├── 实时仪表盘              ├── openid 输入 + 连接并拉取场地
-└── 电池白名单提示           └── 取码（openid 说明 + 提取脚本）
-（顶栏右上角小图标进【日志】页）
-
-                            设置
-                            ├── 主题（跟随系统 / 深色 / 浅色）
-                            ├── 轨迹毛刺（默认关）
-                            ├── 说明信息
-                            ├── 开源仓库
-                            └── 署名
-```
-
-> 主页从上到下就是上面这个顺序，**按钮在配速抖动下面**（顶到最上面大拇指够不着）。
-> v1.12.0 起主页不再显示日志摘要，完整日志只在【日志】页。
 
 ### 命令行版（不想装 App 的话）
 

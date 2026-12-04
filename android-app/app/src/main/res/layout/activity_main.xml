@@ -105,10 +105,7 @@
             layout="@layout/panel_settings" />
 
         <!-- ═══════════ 悬浮切换栏 ═══════════ -->
-        <!--
-          半透明卡片，浮在内容之上。试过真模糊（截背后那一条 + 采样放大 + 盒式模糊），
-          效果和代价都不划算，砍掉了 —— 85% 不透明已经够轻，也不会糊得看不清字。
-        -->
+        <!-- 半透明卡片，浮在内容之上。 -->
         <LinearLayout
             android:id="@+id/navBar"
             android:layout_width="match_parent"

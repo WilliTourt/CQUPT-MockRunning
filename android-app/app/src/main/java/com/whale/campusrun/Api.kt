@@ -4,6 +4,7 @@
  */
 package com.whale.campusrun
 
+import android.os.Build
 import org.json.JSONObject
 import java.io.BufferedWriter
 import java.net.HttpURLConnection
@@ -23,15 +24,50 @@ class Api {
     companion object {
         const val BASE = "https://sport.cqupt.edu.cn/new_wxapp"
         const val POINT_BATCH = 8      // 与小程序 globalData.pointCount 一致
+
+        /** 目标小程序的 appid，Referer 里要用。 */
+        const val APPLET_ID = "wx13b7520eb7351f4f"
+
+        /**
+         * 微信小程序的 User-Agent。
+         *
+         * 设备相关字段（Android 版本 / 机型 / Build.ID）取自真机，
+         * MMWEBID 按 openid 派生，其余是微信客户端常数。
+         */
+        private fun buildUa(openid: String): String {
+            val rel = Build.VERSION.RELEASE.orEmpty().ifEmpty { "12" }
+            val model = Build.MODEL.orEmpty().ifEmpty { "Android" }
+            val buildId = Build.ID.orEmpty().ifEmpty { "SKQ1.211006.001" }
+            // MMWEBID 是微信给每个账号分的一个内部数字 id，
+            // 按 openid 派生：同一个人永远一样，不同人不同。
+            val webId = (openid.hashCode().toLong() and 0x7FFFFFFFL) % 9000 + 1000
+            return "Mozilla/5.0 (Linux; Android $rel; $model Build/$buildId; wv) " +
+                    "AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 " +
+                    "Chrome/107.0.5304.141 Mobile Safari/537.36 " +
+                    "XWEB/5075 MMWEBSDK/20220903 MMWEBID/$webId " +
+                    "MicroMessenger/8.0.28.2240(0x28001C35) WeChat/arm64 Weixin " +
+                    "NetType/WIFI Language/zh_CN ABI/arm64 MiniProgramEnv/android"
+        }
+
+        /**
+         * wx.request 会自动带 Referer，指着小程序自己的页面骨架。
+         * 缺这一条的请求，在服务器看来就不是从小程序发出来的。
+         */
+        private fun buildReferer(): String =
+            "https://servicewechat.com/$APPLET_ID/0/page-frame.html"
     }
 
     var token: String = ""
     var lastError: String = ""
 
+    /** 只用来派生 UA 里的 MMWEBID（同一个人稳定、不同人不同）。 */
+    private var openid: String = ""
+
     /** 每次请求的原始记录，用于调试和事后复盘。 */
     val trace = ArrayList<String>()
 
     fun reset(openid: String) {
+        this.openid = openid
         token = ""
         trace.clear()
         trace.add("=== 新会话 openid=${mask(openid)} ===")
@@ -61,7 +97,8 @@ class Api {
                 connectTimeout = 20000
                 readTimeout = 30000
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                setRequestProperty("User-Agent", "Mozilla/5.0 MicroMessenger")
+                setRequestProperty("User-Agent", buildUa(openid))
+                setRequestProperty("Referer", buildReferer())
                 if (useToken && token.isNotEmpty()) setRequestProperty("token", token)
             }
             if (body != null) {

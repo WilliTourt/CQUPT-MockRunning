@@ -101,7 +101,6 @@
             android:textSize="13sp" />
 
         <!-- ═══════════ 主按钮：开始 ↔ 结束，同一个 ═══════════ -->
-        <!-- 放在配速抖动下面，而不是页面最顶上 —— 顶到头的话大拇指够不着 -->
         <Button
             android:id="@+id/btnRun"
             android:layout_width="match_parent"

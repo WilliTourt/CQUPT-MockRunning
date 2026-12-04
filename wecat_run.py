@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 import urllib.parse
@@ -35,6 +36,18 @@ import urllib.error
 from datetime import datetime, timedelta
 
 BASE = "https://sport.cqupt.edu.cn/new_wxapp"
+APPLET_ID = "wx13b7520eb7351f4f"
+
+# 和 App 里同一套拼法（那边用真机的 Build 字段，这边用本机的）。
+# 不想用默认值就设环境变量 CR_UA 覆盖。
+UA = os.environ.get("CR_UA") or (
+    "Mozilla/5.0 (Linux; Android 12; ANY-AN00 Build/HUAWEIANY-AN00; wv) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 "
+    "Chrome/107.0.5304.141 Mobile Safari/537.36 "
+    "XWEB/5075 MMWEBSDK/20220903 MMWEBID/1234 "
+    "MicroMessenger/8.0.28.2240(0x28001C35) WeChat/arm64 Weixin "
+    "NetType/WIFI Language/zh_CN ABI/arm64 MiniProgramEnv/android"
+)
 POINT_BATCH = 8                 # 对应小程序里的 globalData.pointCount
 TIMEOUT = 20
 
@@ -62,6 +75,10 @@ class Client:
                 url += ("&" if "?" in url else "?") + qs
 
         headers = {"Content-Type": "application/json"}
+        # 之前这里一条 UA 都没有，urllib 默认发 "Python-urllib/3.x"。
+        # 服务器日志里这就是明写着"这不是微信"。
+        headers["User-Agent"] = UA
+        headers["Referer"] = "https://servicewechat.com/%s/0/page-frame.html" % APPLET_ID
         if use_token:
             headers["token"] = self.token
 

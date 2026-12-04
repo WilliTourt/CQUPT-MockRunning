@@ -41,7 +41,7 @@
     <string name="l_pace">配速 (分:秒 / km)</string>
     <string name="l_dist">距离 (km)</string>
     <string name="b_run">选择场地 &amp; 开始打卡</string>
-    <!-- 场地弹窗里的确认键：那里已经选完场地了，用短名 -->
+    <!-- 场地弹窗里的确认键，用短名 -->
     <string name="b_area_start">开始打卡</string>
     <string name="b_stop">结束打卡</string>
     <string name="loading_areas">正在加载场地…</string>

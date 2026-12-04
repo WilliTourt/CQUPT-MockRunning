@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  悬浮切换栏的底：半透明（85%）。
-  试过做真模糊（截图背后的内容 + 采样放大 + 盒式模糊），效果和代价都不划算，
-  砍掉了 —— 85% 已经够轻，也不会糊得看不清文字。
--->
+<!-- 悬浮切换栏的底：85% 半透明。 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <solid android:color="@color/nav_bg" />
