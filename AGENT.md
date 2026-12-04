@@ -36,7 +36,7 @@
 - `compileSdk 34` / `minSdk 24` / `targetSdk 34` / JDK 17
 - AppCompat `DayNight` 主题，颜色**全部走资源引用**，不要写死色值
 - **Release 用正式 keystore 签名**，配置在 `android-app/keystore.properties`
-  （不进仓库），keystore 本体在 `C:\Users\WilliTourt\jingjing-keystore\`。
+  （不进仓库）。
   没有该文件时 release **不签名**（产出 `app-release-unsigned.apk`），
   **绝不回落到 debug key** —— 那个 keystore 全网通用，等于没签名。
 
